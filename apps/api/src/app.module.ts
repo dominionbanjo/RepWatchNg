@@ -1,0 +1,16 @@
+import { Module } from "@nestjs/common";
+import { FinanceModule } from "./modules/finance/money-stages.module";
+import { PeopleModule } from "./modules/people/people.module";
+import { ProvenanceModule } from "./modules/provenance/provenance.module";
+import { PrismaModule } from "./infrastructure/prisma.module";
+import { HealthModule } from "./health/health.module";
+
+/**
+ * Root API module. Stage 2 adds the core data model service seams
+ * (provenance, finance money stages, people tenures) on top of health.
+ * Domain controllers arrive with their owning explorer and import tasks.
+ */
+@Module({
+  imports: [PrismaModule, HealthModule, ProvenanceModule, FinanceModule, PeopleModule],
+})
+export class AppModule {}
