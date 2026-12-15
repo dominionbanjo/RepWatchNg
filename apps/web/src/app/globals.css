@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/* Design tokens from docs/blueprint/03-design-tokens.md (Section 7.2 palette, Section 7.4 layout).
+   Tailwind v4 @theme turns each --color-* token into utilities such as bg-primary. */
+@theme {
+  --color-primary: #174c3a;
+  --color-primary-hover: #103d2e;
+  --color-accent: #ddf2e3;
+  --color-background: #f7f9f7;
+  --color-surface: #ffffff;
+  --color-foreground: #17231e;
+  --color-muted: #68776f;
+  --color-border: #e4eae5;
+  --color-success: #16834a;
+  --color-warning: #b7791f;
+  --color-destructive: #c43d3d;
+  --color-information: #3478b9;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+}

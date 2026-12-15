@@ -1,0 +1,15 @@
+// RepWatch NG scaffold Prisma schema.
+// Intentionally contains NO domain models: the Stage 2 data-model tasks own the ERD.
+// The blueprint draft lives in docs/blueprint/schema.prisma and is promoted here
+// after human review (see docs/blueprint/04-erd.md and README scope note).
+// This scaffold proves only: Prisma connects via DATABASE_URL to PostgreSQL
+// with the PostGIS extension enabled by the initial migration.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
