@@ -1,0 +1,1133 @@
+openapi: 3.1.0
+info:
+  title: RepWatch NG Public API
+  version: 1.0.0-draft
+  description: |
+    Draft OpenAPI contract for the RepWatch public API (source Section 10). Built from
+    docs/blueprint/01-prd.md, 04-erd.md and 05-nest-modules.md. Public GET endpoints need
+    no API key initially and are rate limited; API keys may later raise limits only.
+    Every figure carries its money stage, reporting period, verification status and source
+    attribution. Administrative endpoints (auth plus permission plus geographic scope)
+    are defined by the Stage 3 auth task and are intentionally out of this draft.
+  contact:
+    name: RepWatch NG
+servers:
+  - url: http://localhost:3001/api/v1
+    description: Local Docker scaffold (api service)
+tags:
+  - name: geography
+  - name: people
+  - name: finance
+  - name: procurement
+  - name: projects
+  - name: institutions
+  - name: sources
+  - name: statistics
+  - name: submissions
+paths:
+  /states:
+    get:
+      tags: [geography]
+      summary: List states
+      operationId: listStates
+      x-owner-module: geography/states
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated states with coverage metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StateListResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /states/{id}:
+    get:
+      tags: [geography]
+      summary: State profile
+      operationId: getState
+      x-owner-module: geography/states
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: State profile including budgets, FAAC history summary and LGAs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StateProfileResponse'
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /lgas:
+    get:
+      tags: [geography]
+      summary: List LGAs (all 774 exist even when data is missing)
+      operationId: listLgas
+      x-owner-module: geography/lgas
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: state
+          in: query
+          schema: { type: string }
+          description: State slug filter, for example abia.
+      responses:
+        '200':
+          description: Paginated LGAs; missing data is reported as coverage gaps, never by omitting the LGA.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LgaListResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /lgas/{id}:
+    get:
+      tags: [geography]
+      summary: LGA profile
+      operationId: getLga
+      x-owner-module: geography/lgas
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: LGA profile with allocations, budgets, contracts, projects and leadership sections.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LgaProfileResponse'
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /officials:
+    get:
+      tags: [people]
+      summary: Search officials
+      operationId: searchOfficials
+      x-owner-module: officials
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: tier
+          in: query
+          schema: { $ref: '#/components/schemas/GovernmentTier' }
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: lga
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [CURRENT, FORMER] }
+      responses:
+        '200':
+          description: Paginated officials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficialListResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /officials/{id}:
+    get:
+      tags: [people]
+      summary: Official profile
+      operationId: getOfficial
+      x-owner-module: officials
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: >
+            Public profile with effective-dated tenures. Associated project totals are
+            never labelled a personal allocation; sponsor, budget owner and implementing
+            agency are separate fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficialProfileResponse'
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /budgets:
+    get:
+      tags: [finance]
+      summary: Search budgets
+      operationId: searchBudgets
+      x-owner-module: budgets
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: tier
+          in: query
+          schema: { $ref: '#/components/schemas/GovernmentTier' }
+        - name: year
+          in: query
+          schema: { type: integer }
+        - name: institutionId
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Budgets with proposed, approved and revised amounts as separate money fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetListResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /budget-lines:
+    get:
+      tags: [finance]
+      summary: Search budget lines
+      operationId: searchBudgetLines
+      x-owner-module: budgets
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: year
+          in: query
+          schema: { type: integer }
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: institutionId
+          in: query
+          schema: { type: string }
+        - name: code
+          in: query
+          schema: { type: string }
+        - name: projectCode
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Budget lines; each line is also independently linkable by id in the web UI.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetLineListResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /allocations:
+    get:
+      tags: [finance]
+      summary: Search allocations (FAAC)
+      operationId: searchAllocations
+      x-owner-module: allocations
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: lga
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: FAAC allocations with reporting period and source. Allocation is not a project budget.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllocationListResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /contracts:
+    get:
+      tags: [procurement]
+      summary: Search contracts
+      operationId: searchContracts
+      x-owner-module: contracts
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: state
+          in: query
+          schema: { type: string }
+          example: abia
+        - name: lga
+          in: query
+          schema: { type: string }
+          example: aba-north
+        - name: year
+          in: query
+          schema: { type: integer }
+          example: 2026
+        - name: minAmount
+          in: query
+          schema: { type: number }
+          description: Minimum award amount (award stage only).
+        - name: maxAmount
+          in: query
+          schema: { type: number }
+          description: Maximum award amount (award stage only).
+        - name: contractorId
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, description: Procurement lifecycle stage filter. }
+      responses:
+        '200':
+          description: Paginated contracts in the Section 10 example shape.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractListResponse'
+              example:
+                data:
+                  - id: contract_001
+                    title: Community Health Centre
+                    contractAmount: { value: 185000000, currency: NGN }
+                    contractor: { name: Example Construction Ltd }
+                    location: { state: Abia, lga: Aba North }
+                    verificationStatus: OFFICIALLY_PUBLISHED
+                    source: { name: Official Procurement Portal, url: 'https://example.gov.ng' }
+                meta: { page: 1, limit: 20, total: 1 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /contracts/{id}:
+    get:
+      tags: [procurement]
+      summary: Contract details
+      operationId: getContract
+      x-owner-module: contracts
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Contract detail with lifecycle (undocumented stages unavailable, not assumed), amendments, payments and related project.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractDetailResponse'
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /contractors:
+    get:
+      tags: [procurement]
+      summary: Search contractors
+      operationId: searchContractors
+      x-owner-module: contractors
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Contractors with documented award counts and totals. Multiple awards are not evidence of wrongdoing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractorListResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /projects:
+    get:
+      tags: [projects]
+      summary: Search projects
+      operationId: searchProjects
+      x-owner-module: projects
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: lga
+          in: query
+          schema: { type: string }
+        - name: year
+          in: query
+          schema: { type: integer }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ProjectStatus' }
+        - name: category
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Paginated projects with multi-location summaries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectListResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /projects/{id}:
+    get:
+      tags: [projects]
+      summary: Project details
+      operationId: getProject
+      x-owner-module: projects
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Project detail with locations, evidence, attributions and linked contract and budget line.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDetailResponse'
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /institutions:
+    get:
+      tags: [institutions]
+      summary: Search institutions
+      operationId: searchInstitutions
+      x-owner-module: government/institutions
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: tier
+          in: query
+          schema: { $ref: '#/components/schemas/GovernmentTier' }
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Ministries, agencies, councils and other institutions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstitutionListResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /sources:
+    get:
+      tags: [sources]
+      summary: Published data sources
+      operationId: listSources
+      x-owner-module: data-sources
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Sources with publisher, coverage period and licence note. Only sources cleared through the licence gate are listed as published.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceListResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /statistics:
+    get:
+      tags: [statistics]
+      summary: Public platform statistics
+      operationId: getStatistics
+      x-owner-module: analytics
+      parameters:
+        - name: year
+          in: query
+          schema: { type: integer }
+      responses:
+        '200':
+          description: National overview figures, each with year, period and source coverage (homepage rule).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatisticsResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /boundaries:
+    get:
+      tags: [geography]
+      summary: Boundary GeoJSON for states or LGAs (Stage 6 maps)
+      operationId: getBoundaries
+      x-owner-module: geography/boundaries
+      description: |
+        PostGIS MultiPolygon outlines as GeoJSON, one feature per unit. Units without
+        loaded geometry return their centroid as a Point with boundaryLoaded=false and a
+        missingNotice in meta, so clients never invent an outline.
+      parameters:
+        - name: kind
+          in: query
+          schema: { type: string, enum: [STATE, LGA], default: STATE }
+        - name: state
+          in: query
+          schema: { type: string }
+          description: State slug restricting an LGA query to one state.
+      responses:
+        '200':
+          description: GeoJSON FeatureCollection with coverage meta and licence note.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoundaryCollectionResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /insights:
+    get:
+      tags: [statistics]
+      summary: Accountability insights for the homepage (Stage 6)
+      operationId: getInsights
+      x-owner-module: analytics
+      responses:
+        '200':
+          description: Ranked comparisons, each with period, source and coverage limits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsightsResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /representatives:
+    get:
+      tags: [people]
+      summary: Who represents you, grouped by office (Section 19.5, Stage 6)
+      operationId: getRepresentatives
+      x-owner-module: officials
+      parameters:
+        - name: state
+          in: query
+          required: true
+          schema: { type: string }
+        - name: lga
+          in: query
+          schema: { type: string }
+        - name: ward
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Fixed slot order from president to appointed administrator; empty slots carry an explicit notice and every result links to its profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepresentativesResponse'
+        '404': { $ref: '#/components/responses/NotFound' }
+  /project-locations:
+    get:
+      tags: [projects]
+      summary: Mappable project points with coordinate kind (Stage 6 maps)
+      operationId: listProjectLocations
+      x-owner-module: projects
+      parameters:
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: lga
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 200 }
+      responses:
+        '200':
+          description: Points labelled EXACT, LGA_CENTROID or STATE_CENTROID, each linking to its project page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectLocationsResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /allocations.csv:
+    get:
+      tags: [finance]
+      summary: Downloadable FAAC allocations table (Stage 6 explorer)
+      operationId: downloadAllocationsCsv
+      x-owner-module: allocations
+      parameters:
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: lga
+          in: query
+          schema: { type: string }
+        - name: tier
+          in: query
+          schema: { type: string }
+        - name: year
+          in: query
+          schema: { type: integer }
+      responses:
+        '200':
+          description: CSV of published allocation records with the not-a-project-budget label on every row.
+          content:
+            text/csv:
+              schema: { type: string }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /reports:
+    post:
+      tags: [submissions]
+      summary: Submit public report (guest allowed, rate limited, moderated)
+      operationId: submitReport
+      x-owner-module: public-submissions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicReportRequest'
+      responses:
+        '201':
+          description: Submission accepted as pending; nothing is published before moderation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionAcceptedResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: Likely duplicate of an existing pending submission.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionAcceptedResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /corrections:
+    post:
+      tags: [submissions]
+      summary: Submit correction request
+      operationId: submitCorrection
+      x-owner-module: public-submissions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectionRequest'
+      responses:
+        '201':
+          description: Correction accepted as pending; approval preserves the existing value in history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionAcceptedResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /exports/{dataset}.csv:
+    get:
+      tags: [statistics]
+      summary: CSV export of a public dataset
+      operationId: exportCsv
+      x-owner-module: public-api
+      description: Draft extension point for Section 10 CSV and JSON export and bulk downloads. Dataset is one of contracts, allocations, budget-lines, projects.
+      parameters:
+        - name: dataset
+          in: path
+          required: true
+          schema: { type: string, enum: [contracts, allocations, budget-lines, projects] }
+      responses:
+        '200':
+          description: CSV download with attribution header rows.
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+      description: Permanent id or slug (Section 20 URLs stay stable).
+  responses:
+    BadRequest:
+      description: Validation failed.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    NotFound:
+      description: Record not found.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    TooManyRequests:
+      description: Rate limit exceeded. Public GETs are key-less but rate limited; keys later raise limits only.
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  schemas:
+    GovernmentTier:
+      type: string
+      enum: [FEDERAL, STATE, LOCAL]
+    VerificationStatus:
+      type: string
+      enum: [OFFICIALLY_PUBLISHED, INDEPENDENTLY_VERIFIED, COMMUNITY_REPORTED]
+    ProjectStatus:
+      type: string
+      enum: [PROPOSED, BUDGETED, PROCUREMENT, AWARDED, ONGOING, DELAYED, COMPLETED, ABANDONED, UNVERIFIED]
+    Money:
+      type: object
+      required: [value, currency]
+      properties:
+        value: { type: number, description: Numeric amount as published for the named stage. Never a summed total across stages. }
+        currency: { type: string, example: NGN }
+    SourceAttribution:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        url: { type: string, format: uri }
+        publisher: { type: string }
+        publicationDate: { type: string, format: date }
+        reportingPeriod: { type: string, description: Human readable period, for example 2026 Q1 or 2026-03. }
+    LocationRef:
+      type: object
+      properties:
+        state: { type: string }
+        lga: { type: string }
+        ward: { type: string }
+    PaginationMeta:
+      type: object
+      required: [page, limit, total]
+      properties:
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+        coverage:
+          type: object
+          description: "Honest coverage statement (Section 16): records available, period covered, institutions represented."
+          properties:
+            recordsAvailable: { type: integer }
+            periodFrom: { type: string, format: date }
+            periodTo: { type: string, format: date }
+            institutionsRepresented: { type: integer }
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: VALIDATION_ERROR }
+            message: { type: string }
+            details:
+              type: array
+              items: { type: string }
+    StateSummary:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        code: { type: string }
+    LgaSummary:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        state: { $ref: '#/components/schemas/StateSummary' }
+    StateListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/StateSummary' } }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    StateProfileResponse:
+      type: object
+      properties:
+        data:
+          allOf:
+            - $ref: '#/components/schemas/StateSummary'
+            - type: object
+              properties:
+                lgas: { type: array, items: { $ref: '#/components/schemas/LgaSummary' } }
+                verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+                source: { $ref: '#/components/schemas/SourceAttribution' }
+    LgaListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/LgaSummary' } }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    LgaProfileResponse:
+      type: object
+      properties:
+        data:
+          allOf:
+            - $ref: '#/components/schemas/LgaSummary'
+            - type: object
+              properties:
+                verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+                source: { $ref: '#/components/schemas/SourceAttribution' }
+                coverageGaps:
+                  type: array
+                  items: { type: string }
+                  description: Sections with no published data yet, shown explicitly.
+    OfficialSummary:
+      type: object
+      properties:
+        id: { type: string }
+        fullName: { type: string }
+        officeTitle: { type: string }
+        tier: { $ref: '#/components/schemas/GovernmentTier' }
+        party: { type: string }
+        state: { type: string }
+        constituency: { type: string }
+        status: { type: string, enum: [CURRENT, FORMER] }
+        verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+        source: { $ref: '#/components/schemas/SourceAttribution' }
+    OfficialListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/OfficialSummary' } }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    OfficialProfileResponse:
+      type: object
+      properties:
+        data:
+          allOf:
+            - $ref: '#/components/schemas/OfficialSummary'
+            - type: object
+              properties:
+                tenures:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      officeTitle: { type: string }
+                      institution: { type: string }
+                      startDate: { type: string, format: date }
+                      endDate: { type: ['string', 'null'], format: date }
+                      status: { type: string, enum: [CURRENT, FORMER] }
+                representation:
+                  type: object
+                  properties:
+                    senatorialDistrict: { type: ['string', 'null'] }
+                    federalConstituency: { type: ['string', 'null'] }
+                    stateConstituency: { type: ['string', 'null'] }
+                    lgaCoverage: { type: array, items: { type: string } }
+    BudgetSummary:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: ['string', 'null'] }
+        tier: { $ref: '#/components/schemas/GovernmentTier' }
+        budgetYear: { type: integer }
+        institution: { type: string }
+        proposedAmount: { $ref: '#/components/schemas/Money' }
+        approvedAmount: { $ref: '#/components/schemas/Money' }
+        revisedAmount: { allOf: [{ $ref: '#/components/schemas/Money' }], nullable: true }
+        verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+        source: { $ref: '#/components/schemas/SourceAttribution' }
+    BudgetListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/BudgetSummary' } }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    BudgetLineSummary:
+      type: object
+      properties:
+        id: { type: string }
+        description: { type: string }
+        code: { type: ['string', 'null'] }
+        category: { type: ['string', 'null'] }
+        institution: { type: string }
+        budgetYear: { type: integer }
+        proposedAmount: { allOf: [{ $ref: '#/components/schemas/Money' }], nullable: true }
+        approvedAmount: { $ref: '#/components/schemas/Money' }
+        revisedAmount: { allOf: [{ $ref: '#/components/schemas/Money' }], nullable: true }
+        verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+        source: { $ref: '#/components/schemas/SourceAttribution' }
+    BudgetLineListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/BudgetLineSummary' } }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    AllocationSummary:
+      type: object
+      properties:
+        id: { type: string }
+        tier: { $ref: '#/components/schemas/GovernmentTier' }
+        state: { type: ['string', 'null'] }
+        lga: { type: ['string', 'null'] }
+        faacAmount: { $ref: '#/components/schemas/Money' }
+        periodStart: { type: string, format: date }
+        periodEnd: { type: string, format: date }
+        verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+        source: { $ref: '#/components/schemas/SourceAttribution' }
+    AllocationListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/AllocationSummary' } }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    ContractSummary:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        contractAmount: { $ref: '#/components/schemas/Money' }
+        contractor: { type: object, properties: { id: { type: string }, name: { type: string } } }
+        procuringEntity: { type: string }
+        location: { $ref: '#/components/schemas/LocationRef' }
+        awardDate: { type: ['string', 'null'], format: date }
+        lifecycleStage: { type: string }
+        ocid: { type: ['string', 'null'] }
+        verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+        source: { $ref: '#/components/schemas/SourceAttribution' }
+    ContractListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/ContractSummary' } }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    ContractDetailResponse:
+      type: object
+      properties:
+        data:
+          allOf:
+            - $ref: '#/components/schemas/ContractSummary'
+            - type: object
+              properties:
+                lifecycle:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      stage: { type: string }
+                      documented: { type: boolean }
+                amendments:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      previousAwardAmount: { $ref: '#/components/schemas/Money' }
+                      newAwardAmount: { $ref: '#/components/schemas/Money' }
+                      reason: { type: ['string', 'null'] }
+                payments:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      paidAmount: { $ref: '#/components/schemas/Money' }
+                      paymentDate: { type: ['string', 'null'], format: date }
+    ContractorSummary:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        documentedAwardsCount: { type: integer }
+        totalDocumentedAwardValue: { $ref: '#/components/schemas/Money' }
+        note: { type: string, example: Multiple documented awards are not evidence of wrongdoing. }
+    ContractorListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/ContractorSummary' } }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    ProjectSummary:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        slug: { type: string }
+        status: { $ref: '#/components/schemas/ProjectStatus' }
+        category: { type: ['string', 'null'] }
+        fundingInstitution: { type: string }
+        implementingInstitution: { type: string }
+        locations: { type: array, items: { $ref: '#/components/schemas/LocationRef' } }
+        verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+        source: { $ref: '#/components/schemas/SourceAttribution' }
+    ProjectListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/ProjectSummary' } }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    ProjectDetailResponse:
+      type: object
+      properties:
+        data:
+          allOf:
+            - $ref: '#/components/schemas/ProjectSummary'
+            - type: object
+              properties:
+                description: { type: ['string', 'null'] }
+                attributions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      personName: { type: string }
+                      role: { type: string, enum: [SPONSOR, NOMINATED_BY, ASSOCIATED_OFFICIAL] }
+                evidence:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      kind: { type: string }
+                      caption: { type: ['string', 'null'] }
+                      verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+    InstitutionSummary:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        type: { type: string }
+        tier: { $ref: '#/components/schemas/GovernmentTier' }
+        state: { type: ['string', 'null'] }
+        lga: { type: ['string', 'null'] }
+    InstitutionListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/InstitutionSummary' } }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    SourceSummary:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        publisher: { type: string }
+        sourceUrl: { type: ['string', 'null'], format: uri }
+        sourceType: { type: string, enum: [API, CSV, EXCEL, PDF, WEBSITE] }
+        licenceNote: { type: ['string', 'null'] }
+        coveragePeriod: { type: ['string', 'null'] }
+    SourceListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/SourceSummary' } }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    StatisticsResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            approvedFederalBudget: { $ref: '#/components/schemas/Money' }
+            documentedContractAwardsTotal: { $ref: '#/components/schemas/Money' }
+            faacAllocationsTotal: { $ref: '#/components/schemas/Money' }
+            trackedProjects: { type: integer }
+            completedProjects: { type: integer }
+            projectsAwaitingVerification: { type: integer }
+            coverage: { $ref: '#/components/schemas/PaginationMeta' }
+    CoverageStat:
+      type: object
+      description: Stage 6 homepage statistic where null means not published yet, never zero.
+      properties:
+        key: { type: string }
+        label: { type: string }
+        value: { nullable: true }
+        currency: { type: string }
+        year: { type: integer, nullable: true }
+        periodStart: { type: string, format: date-time, nullable: true }
+        periodEnd: { type: string, format: date-time, nullable: true }
+        recordCount: { type: integer }
+        sourceName: { type: string, nullable: true }
+        coverageNote: { type: string }
+        href: { type: string }
+    BoundaryCollectionResponse:
+      type: object
+      properties:
+        type: { type: string, example: FeatureCollection }
+        features: { type: array, items: { type: object } }
+        meta:
+          type: object
+          properties:
+            kind: { type: string, enum: [STATE, LGA] }
+            total: { type: integer }
+            loaded: { type: integer }
+            missingNotice: { type: string, nullable: true }
+            licenceNote: { type: string }
+            source: { type: string }
+    InsightsResponse:
+      type: object
+      properties:
+        generatedAt: { type: string, format: date-time }
+        insights:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              title: { type: string }
+              description: { type: string }
+              period: { type: string }
+              source: { type: string }
+              coverageNote: { type: string }
+              items: { type: array, items: { type: object } }
+              href: { type: string }
+    RepresentativesResponse:
+      type: object
+      properties:
+        state: { type: object, nullable: true }
+        lga: { type: object, nullable: true }
+        ward: { type: object, nullable: true }
+        slots:
+          type: array
+          items:
+            type: object
+            properties:
+              slot: { type: string }
+              label: { type: string }
+              results: { type: array, items: { type: object } }
+              emptyNotice: { type: string, nullable: true }
+        searchedAt: { type: string, format: date-time }
+    ProjectLocationsResponse:
+      type: array
+      items:
+        type: object
+        properties:
+          projectSlug: { type: string }
+          title: { type: string }
+          lng: { type: number }
+          lat: { type: number }
+          coordinateKind: { type: string, enum: [EXACT, LGA_CENTROID, STATE_CENTROID] }
+          stateName: { type: string, nullable: true }
+          lgaName: { type: string, nullable: true }
+          href: { type: string }
+    PublicReportRequest:
+      type: object
+      required: [observationKind, description]
+      properties:
+        projectId: { type: string }
+        stateId: { type: string }
+        lgaId: { type: string }
+        observationKind:
+          type: string
+          enum: [CONSTRUCTION_ONGOING, APPEARS_COMPLETED, WORK_STOPPED, NO_EVIDENCE_AT_LOCATION, OTHER]
+        description: { type: string, minLength: 20 }
+        contactEmail: { type: string, format: email }
+        evidenceFileKeys:
+          type: array
+          items: { type: string }
+          description: Keys returned by the evidence upload flow (Stage 9). Private evidence is never public by URL alone.
+    CorrectionRequest:
+      type: object
+      required: [recordType, recordId, fieldName, suggestedCorrection, explanation]
+      properties:
+        recordType: { type: string, example: Contract }
+        recordId: { type: string }
+        fieldName: { type: string }
+        suggestedCorrection: { type: string }
+        explanation: { type: string, minLength: 20 }
+        supportingUrl: { type: string, format: uri }
+        contactEmail: { type: string, format: email }
+    SubmissionAcceptedResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            reference: { type: string }
+            status: { type: string, example: PENDING_REVIEW }
+            message: { type: string, example: Submission received and queued for moderation. Nothing is published before approval. }
