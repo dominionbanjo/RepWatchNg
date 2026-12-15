@@ -1,0 +1,44 @@
+{
+  "permission": {
+    "read": {
+      "~/.teamshare/**": "deny",
+      "$HOME/.teamshare/**": "deny",
+      "~/.config/opencode/**": "deny",
+      "$HOME/.config/opencode/**": "deny",
+      "~/.teamshare/reports/**": "allow",
+      "$HOME/.teamshare/reports/**": "allow",
+      "~/.teamshare/workspace/**": "allow",
+      "$HOME/.teamshare/workspace/**": "allow",
+      "~/.teamshare/coord/**": "allow",
+      "$HOME/.teamshare/coord/**": "allow"
+    },
+    "external_directory": {
+      "~/.teamshare/**": "deny",
+      "~/.teamshare/state/**": "deny",
+      "$HOME/.teamshare/**": "deny",
+      "$HOME/.teamshare/state/**": "deny",
+      "~/.config/opencode/**": "deny",
+      "$HOME/.config/opencode/**": "deny",
+      "~/.teamshare/reports/**": "allow",
+      "$HOME/.teamshare/reports/**": "allow",
+      "~/.teamshare/workspace/**": "allow",
+      "$HOME/.teamshare/workspace/**": "allow",
+      "~/.teamshare/coord/**": "allow",
+      "$HOME/.teamshare/coord/**": "allow"
+    }
+  },
+  "mcp": {
+    "timeout": {
+      "execution": 480000
+    },
+    "teamshare": {
+      "type": "remote",
+      "url": "http://127.0.0.1:48242/mcp-relay",
+      "headers": {
+        "X-TeamShare-Session-Token": "6c424f451d6f12f73c963418030c3a5f549d75b1f4cb7f20",
+        "X-TeamShare-Run-Nonce": "mxoycruw-362emg99",
+        "X-TeamShare-Session-Mode": "run"
+      }
+    }
+  }
+}
