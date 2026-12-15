@@ -28,7 +28,7 @@ export class PublicDirectoryController {
       orderBy: [{ state: { name: "asc" } }, { name: "asc" }],
       include: {
         state: { select: { id: true, name: true, slug: true, code: true } },
-        _count: { select: { allocations: true } },
+        _count: { select: { allocations: { where: { verificationStatus: { in: ["OFFICIALLY_PUBLISHED", "INDEPENDENTLY_VERIFIED"] } } } } },
       },
     });
     return rows.map((lga) => ({
@@ -60,6 +60,7 @@ export class PublicDirectoryController {
           include: { tenures: { where: { endDate: null }, include: { official: true } } },
         },
         allocations: {
+          where: { verificationStatus: { in: ["OFFICIALLY_PUBLISHED", "INDEPENDENTLY_VERIFIED"] } },
           orderBy: { periodStart: "asc" },
           include: {
             institution: { select: { id: true, name: true, slug: true } },
@@ -194,6 +195,7 @@ export class PublicDirectoryController {
       where: {
         verificationStatus: { in: ["OFFICIALLY_PUBLISHED", "INDEPENDENTLY_VERIFIED"] },
         primarySourceRecordId: { not: null },
+        verifiedAt: { not: null },
         ...(tier ? { tier: tier.toUpperCase() as never } : {}),
         ...(state ? { state: { OR: [{ slug: state }, { code: state }] } } : {}),
         ...(type ? { type: { code: type.toUpperCase() } } : {}),
