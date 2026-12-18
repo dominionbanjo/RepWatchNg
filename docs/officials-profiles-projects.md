@@ -85,13 +85,15 @@ appointed administrators as its eighth level.
 
 ### Representatives finder levels
 
-`GET /representatives` (Stage 6, unchanged) returns ten fixed slots. The
-eight Section 19.5 levels group them: federal executive (president, vice
-president), state executive (governor, deputy governor), senator, House of
-Representatives member, state assembly member, LGA chairman, ward
-councillor, appointed administrators. Every slot always appears, with an
-explicit empty notice when no verified record is published, and every
-result links to its profile.
+`GET /representatives` (Stage 6) returns ten fixed slots plus `levels`:
+the eight Section 19.5 levels grouping those slots: federal executive
+(president, vice president), state executive (governor, deputy governor),
+senator, House of Representatives member, state assembly member, LGA
+chairman, ward councillor, appointed administrators. Every slot always
+appears, with an explicit empty notice when no verified record is
+published, and every result links to its profile. The web finder renders
+the `levels` grouping (with a local fallback grouping for older payloads)
+so each level heading covers its slot cards.
 
 ### Admin writes for locations and activities
 

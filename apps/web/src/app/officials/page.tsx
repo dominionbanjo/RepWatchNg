@@ -196,7 +196,17 @@ export default async function OfficialsPage({ searchParams }: { searchParams: Pr
                       href={`/officials/${official.slug}`}
                       className="flex flex-col gap-1 px-5 py-4 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-start sm:justify-between"
                     >
-                      <span>
+                      <span className="flex items-start gap-3">
+                        {official.portraitUrl ? (
+                          // Portrait comes from a published source record; alt text names the person.
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={official.portraitUrl}
+                            alt={`Portrait of ${official.fullName}`}
+                            className="h-12 w-10 shrink-0 rounded border border-border object-cover"
+                          />
+                        ) : null}
+                        <span>
                         <span className="font-medium text-foreground">{official.fullName}</span>
                         <span className="mt-1 block text-sm text-muted-foreground">
                           {official.officeTitle}
@@ -207,6 +217,7 @@ export default async function OfficialsPage({ searchParams }: { searchParams: Pr
                         <span className="text-sm text-muted-foreground">
                           {formatDate(official.tenureStart)} to{" "}
                           {official.tenureEnd ? formatDate(official.tenureEnd) : "present"}
+                        </span>
                         </span>
                       </span>
                       <span className="flex shrink-0 flex-wrap items-center gap-2">
