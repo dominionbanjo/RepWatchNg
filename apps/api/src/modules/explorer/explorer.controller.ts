@@ -4,7 +4,7 @@ import { PrismaService } from "../../infrastructure/prisma.service";
 import { getBudgetLineStageFigures, getContractStageFigures } from "../finance/money-stages.service";
 import { Public } from "../identity/decorators";
 import { classifyOfficeKind, isPubliclyVisible } from "../ingestion/geography-coverage";
-import { projectStatusEvidence } from "../people/people-shaping";
+import { projectStatusEvidence, representativeLevels } from "../people/people-shaping";
 import {
   PUBLIC_VERIFICATION_STATUSES,
   allocationsToCsv,
@@ -2078,11 +2078,15 @@ export class ExplorerController {
       }];
     });
 
+    const slots = groupRepresentatives(results);
     return {
       state: state ? { name: state.name, slug: state.slug, code: state.code } : null,
       lga: lgaRow ? { name: lgaRow.name, slug: lgaRow.slug, sourceCode: lgaRow.sourceCode } : null,
       ward: wardRow ? { name: wardRow.name, slug: wardRow.slug } : null,
-      slots: groupRepresentatives(results),
+      slots,
+      // Eight Section 19.5 levels grouping the ten slots, so consumers do
+      // not have to re-derive the grouping (see people-shaping).
+      levels: representativeLevels(slots),
       searchedAt: new Date().toISOString(),
     };
   }

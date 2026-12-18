@@ -140,11 +140,20 @@ export interface RepresentativeSlot {
   emptyNotice: string | null;
 }
 
+/** One of the eight finder levels (Section 19.5), grouping one or two slots. */
+export interface RepresentativeLevel {
+  key: string;
+  label: string;
+  slots: RepresentativeSlot[];
+}
+
 export interface RepresentativesResponse {
   state: { name: string; slug: string; code: string } | null;
   lga: { name: string; slug: string; sourceCode: string } | null;
   ward: { name: string; slug: string } | null;
   slots: RepresentativeSlot[];
+  /** The eight Section 19.5 levels grouping the ten slots (president and vice president share the federal executive level, governor and deputy governor share the state executive level). */
+  levels: RepresentativeLevel[];
   searchedAt: string;
 }
 

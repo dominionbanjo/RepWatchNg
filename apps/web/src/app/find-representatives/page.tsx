@@ -19,17 +19,17 @@ export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-/** The eight finder levels (Section 19.5). President and Vice President form one level, as do Governor and Deputy Governor, so the ten slots group into eight levels. */
-const LEVEL_HEADING_BY_SLOT: Record<string, string> = {
-  PRESIDENT: "Federal executive",
-  GOVERNOR: "State executive",
-  SENATOR: "Senator",
-  HOUSE_MEMBER: "House of Representatives member",
-  STATE_ASSEMBLY_MEMBER: "State assembly member",
-  LGA_CHAIRMAN: "LGA chairman",
-  WARD_COUNCILLOR: "Ward councillor",
-  ADMINISTRATOR: "Appointed administrators",
-};
+/** The eight finder levels (Section 19.5). President and Vice President form one level, as do Governor and Deputy Governor, so the ten slots group into eight levels. The API returns this grouping as `levels`; the local copy is only a fallback for an older payload. */
+const LEVEL_GROUPS: Array<{ key: string; label: string; slots: string[] }> = [
+  { key: "FEDERAL_EXECUTIVE", label: "President and Vice President", slots: ["PRESIDENT", "VICE_PRESIDENT"] },
+  { key: "STATE_EXECUTIVE", label: "Governor and Deputy Governor", slots: ["GOVERNOR", "DEPUTY_GOVERNOR"] },
+  { key: "SENATOR", label: "Senator", slots: ["SENATOR"] },
+  { key: "HOUSE_MEMBER", label: "House of Representatives member", slots: ["HOUSE_MEMBER"] },
+  { key: "STATE_ASSEMBLY_MEMBER", label: "State assembly member", slots: ["STATE_ASSEMBLY_MEMBER"] },
+  { key: "LGA_CHAIRMAN", label: "LGA chairman", slots: ["LGA_CHAIRMAN"] },
+  { key: "WARD_COUNCILLOR", label: "Ward councillor", slots: ["WARD_COUNCILLOR"] },
+  { key: "ADMINISTRATOR", label: "Appointed administrators", slots: ["ADMINISTRATOR"] },
+];
 
 function param(params: SearchParams, key: string): string | undefined {
   const value = params[key];
@@ -155,49 +155,59 @@ export default async function FindRepresentativesPage({
                 House of Representatives member, state assembly member, LGA chairman, ward
                 councillor and appointed administrators. Every person links to a full profile.
               </p>
-              <div className="space-y-4">
-                {representatives.data?.slots.map((slot) => (
-                  <div key={slot.slot}>
-                    {LEVEL_HEADING_BY_SLOT[slot.slot] ? (
-                      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                        {LEVEL_HEADING_BY_SLOT[slot.slot]}
-                      </h2>
-                    ) : null}
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-base">{slot.label}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      {slot.results.length === 0 ? (
-                        <p className="text-sm text-muted-foreground" role="status">
-                          {slot.emptyNotice}
-                        </p>
-                      ) : (
-                        <ul className="space-y-3">
-                          {slot.results.map((person) => (
-                            <li key={`${person.slug}-${person.officeTitle}`} className="flex flex-wrap items-start justify-between gap-2">
-                              <div>
-                                <Link href={person.href} className="font-medium text-foreground underline-offset-4 hover:underline">
-                                  {person.fullName}
-                                </Link>
-                                <p className="text-sm text-muted-foreground">
-                                  {person.officeTitle}
-                                  {person.party ? ` · ${person.party.name}` : ""}
-                                  {person.constituency ? ` · ${person.constituency.name}` : ""}
-                                </p>
-                                <p className="text-sm text-muted-foreground">In post since {formatDate(person.tenureStart)}</p>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <Badge variant="success">Current</Badge>
-                                <VerificationIndicator status={person.verificationStatus} />
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </CardContent>
-                  </Card>
-                  </div>
+              <div className="space-y-6">
+                {(representatives.data?.levels ??
+                  LEVEL_GROUPS.map((group) => ({
+                    key: group.key,
+                    label: group.label,
+                    slots: group.slots
+                      .map((slotKey) => representatives.data?.slots.find((s) => s.slot === slotKey))
+                      .filter((s): s is NonNullable<typeof s> => Boolean(s)),
+                  }))
+                ).map((level) => (
+                  <section key={level.key} aria-label={level.label}>
+                    <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                      {level.label}
+                    </h2>
+                    <div className="space-y-4">
+                      {level.slots.map((slot) => (
+                        <Card key={slot.slot}>
+                          <CardHeader>
+                            <CardTitle className="text-base">{slot.label}</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            {slot.results.length === 0 ? (
+                              <p className="text-sm text-muted-foreground" role="status">
+                                {slot.emptyNotice}
+                              </p>
+                            ) : (
+                              <ul className="space-y-3">
+                                {slot.results.map((person) => (
+                                  <li key={`${person.slug}-${person.officeTitle}`} className="flex flex-wrap items-start justify-between gap-2">
+                                    <div>
+                                      <Link href={person.href} className="font-medium text-foreground underline-offset-4 hover:underline">
+                                        {person.fullName}
+                                      </Link>
+                                      <p className="text-sm text-muted-foreground">
+                                        {person.officeTitle}
+                                        {person.party ? ` · ${person.party.name}` : ""}
+                                        {person.constituency ? ` · ${person.constituency.name}` : ""}
+                                      </p>
+                                      <p className="text-sm text-muted-foreground">In post since {formatDate(person.tenureStart)}</p>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <Badge variant="success">Current</Badge>
+                                      <VerificationIndicator status={person.verificationStatus} />
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  </section>
                 ))}
               </div>
             </>

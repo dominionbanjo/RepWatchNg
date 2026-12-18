@@ -101,6 +101,17 @@ describe("representatives finder levels", () => {
     expect(slots).toContain("WARD_COUNCILLOR");
     expect(slots).toContain("ADMINISTRATOR");
     expect(levels[0].slots.map((s) => s.slot)).toEqual(["PRESIDENT", "VICE_PRESIDENT"]);
+    expect(levels.map((l) => l.key)).toEqual([
+      "FEDERAL_EXECUTIVE",
+      "STATE_EXECUTIVE",
+      "SENATOR",
+      "HOUSE_MEMBER",
+      "STATE_ASSEMBLY_MEMBER",
+      "LGA_CHAIRMAN",
+      "WARD_COUNCILLOR",
+      "ADMINISTRATOR",
+    ]);
+    expect(levels[1].slots.map((s) => s.slot)).toEqual(["GOVERNOR", "DEPUTY_GOVERNOR"]);
   });
 });
 
