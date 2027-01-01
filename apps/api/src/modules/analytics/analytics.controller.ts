@@ -26,26 +26,16 @@ function parseQuery(raw: Record<string, string | undefined>): AnalyticsQuery {
 }
 
 /**
- * Public analytics endpoints (blueprint module analytics: GET /statistics
- * and GET /analytics/*). Reports are public reads; challenges are public
- * intake stored for moderator review and change no score by themselves.
- * The admin challenge list stays behind analytics permissions so intake
- * volume is staff visible only.
+ * Public analytics endpoints (blueprint module analytics: GET /analytics/*).
+ * Reports are public reads; challenges are public intake stored for
+ * moderator review and change no score by themselves. The admin challenge
+ * list stays behind analytics permissions so intake volume is staff
+ * visible only. GET /statistics stays with the explorer module, which
+ * owns the homepage figures, so no route is registered twice.
  */
 @Controller()
 export class AnalyticsController {
   constructor(private readonly analytics: AnalyticsService) {}
-
-  @Get("statistics")
-  @Public()
-  statistics(
-    @Query("year") year?: string,
-    @Query("state") state?: string,
-    @Query("tier") tier?: string,
-    @Query("limit") limit?: string,
-  ) {
-    return this.analytics.statistics(parseQuery({ year, state, tier, limit }));
-  }
 
   @Get("analytics")
   @Public()

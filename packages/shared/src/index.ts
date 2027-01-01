@@ -4,5 +4,8 @@ export * from "./env";
 export * from "./identity";
 export * from "./money";
 export * from "./ingestion";
+export * from "./explorer";
+export * from "./money-explorers";
+export * from "./people";
 export * from "./analytics";
 export * from "./state-sources";

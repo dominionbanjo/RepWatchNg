@@ -64,7 +64,7 @@ Review scope (review.service.ts): contract and budget line records with a non-fe
 
 ## Endpoints and pages
 
-- GET /statistics: homepage figures (approved federal budget, documented contract awards total, FAAC allocations total, tracked, completed and awaiting verification projects), each with coverage, period and method.
+- GET /statistics: homepage figures owned by the explorer module (approved federal budget, documented contract awards total, FAAC allocations total, tracked, completed and awaiting verification projects), each with coverage, period and method. The analytics module does not register this route again.
 - GET /analytics: the twelve report definitions plus the index weights and challenge route.
 - GET /analytics/{reportKey}: one report envelope. Query params year, state, tier and limit are validated with the shared analyticsQuerySchema.
 - GET /analytics/transparency-index: federal plus every state, with component evidence and withheld reasons.
@@ -72,7 +72,7 @@ Review scope (review.service.ts): contract and budget line records with a non-fe
 - POST /analytics/transparency-index/challenges: public challenge intake.
 - GET /admin/transparency-index/challenges: staff list behind analytics:view.
 - GET /analytics/state-expansion and /analytics/state-expansion/{stateSlug}: per state datasets with source, licence note, update schedule, last collection date, record counts and gap notes. States without published data show gaps on their pages.
-- Web: /analytics (all twelve reports with coverage, method and tables), /transparency-index (weights, method, jurisdiction scores and the challenge form), /analytics/state-expansion (every state and dataset).
+- Web: /analytics (all twelve reports with coverage, method, tables, and Recharts bar charts for federal budget trends, monthly federal FAAC, capital expenditure, contract award values by year and project counts by status; a chart plots only published values and the table under it stays authoritative), /transparency-index (weights, method, jurisdiction scores and the challenge form), /analytics/state-expansion (every state and dataset).
 
 ## Seeds and verification
 

@@ -484,7 +484,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ErrorEnvelope'
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /analytics/transparency-index:
     get:
@@ -532,7 +532,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ErrorEnvelope'
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /analytics/transparency-index/challenges:
     post:
@@ -559,7 +559,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ErrorEnvelope'
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /analytics/state-expansion:
     get:
@@ -599,7 +599,122 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /boundaries:
+    get:
+      tags: [geography]
+      summary: Boundary GeoJSON for states or LGAs (Stage 6 maps)
+      operationId: getBoundaries
+      x-owner-module: geography/boundaries
+      description: |
+        PostGIS MultiPolygon outlines as GeoJSON, one feature per unit. Units without
+        loaded geometry return their centroid as a Point with boundaryLoaded=false and a
+        missingNotice in meta, so clients never invent an outline.
+      parameters:
+        - name: kind
+          in: query
+          schema: { type: string, enum: [STATE, LGA], default: STATE }
+        - name: state
+          in: query
+          schema: { type: string }
+          description: State slug restricting an LGA query to one state.
+      responses:
+        '200':
+          description: GeoJSON FeatureCollection with coverage meta and licence note.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoundaryCollectionResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /insights:
+    get:
+      tags: [statistics]
+      summary: Accountability insights for the homepage (Stage 6)
+      operationId: getInsights
+      x-owner-module: analytics
+      responses:
+        '200':
+          description: Ranked comparisons, each with period, source and coverage limits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsightsResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /representatives:
+    get:
+      tags: [people]
+      summary: Who represents you, grouped by office (Section 19.5, Stage 6)
+      operationId: getRepresentatives
+      x-owner-module: officials
+      parameters:
+        - name: state
+          in: query
+          required: true
+          schema: { type: string }
+        - name: lga
+          in: query
+          schema: { type: string }
+        - name: ward
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Fixed slot order from president to appointed administrator; empty slots carry an explicit notice and every result links to its profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepresentativesResponse'
+        '404': { $ref: '#/components/responses/NotFound' }
+  /project-locations:
+    get:
+      tags: [projects]
+      summary: Mappable project points with coordinate kind (Stage 6 maps)
+      operationId: listProjectLocations
+      x-owner-module: projects
+      parameters:
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: lga
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 200 }
+      responses:
+        '200':
+          description: Points labelled EXACT, LGA_CENTROID or STATE_CENTROID, each linking to its project page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectLocationsResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /allocations.csv:
+    get:
+      tags: [finance]
+      summary: Downloadable FAAC allocations table (Stage 6 explorer)
+      operationId: downloadAllocationsCsv
+      x-owner-module: allocations
+      parameters:
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: lga
+          in: query
+          schema: { type: string }
+        - name: tier
+          in: query
+          schema: { type: string }
+        - name: year
+          in: query
+          schema: { type: integer }
+      responses:
+        '200':
+          description: CSV of published allocation records with the not-a-project-budget label on every row.
+          content:
+            text/csv:
+              schema: { type: string }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /reports:
     post:
@@ -1068,6 +1183,81 @@ components:
             completedProjects: { type: integer }
             projectsAwaitingVerification: { type: integer }
             coverage: { $ref: '#/components/schemas/PaginationMeta' }
+    CoverageStat:
+      type: object
+      description: Stage 6 homepage statistic where null means not published yet, never zero.
+      properties:
+        key: { type: string }
+        label: { type: string }
+        value: { nullable: true }
+        currency: { type: string }
+        year: { type: integer, nullable: true }
+        periodStart: { type: string, format: date-time, nullable: true }
+        periodEnd: { type: string, format: date-time, nullable: true }
+        recordCount: { type: integer }
+        sourceName: { type: string, nullable: true }
+        coverageNote: { type: string }
+        href: { type: string }
+    BoundaryCollectionResponse:
+      type: object
+      properties:
+        type: { type: string, example: FeatureCollection }
+        features: { type: array, items: { type: object } }
+        meta:
+          type: object
+          properties:
+            kind: { type: string, enum: [STATE, LGA] }
+            total: { type: integer }
+            loaded: { type: integer }
+            missingNotice: { type: string, nullable: true }
+            licenceNote: { type: string }
+            source: { type: string }
+    InsightsResponse:
+      type: object
+      properties:
+        generatedAt: { type: string, format: date-time }
+        insights:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              title: { type: string }
+              description: { type: string }
+              period: { type: string }
+              source: { type: string }
+              coverageNote: { type: string }
+              items: { type: array, items: { type: object } }
+              href: { type: string }
+    RepresentativesResponse:
+      type: object
+      properties:
+        state: { type: object, nullable: true }
+        lga: { type: object, nullable: true }
+        ward: { type: object, nullable: true }
+        slots:
+          type: array
+          items:
+            type: object
+            properties:
+              slot: { type: string }
+              label: { type: string }
+              results: { type: array, items: { type: object } }
+              emptyNotice: { type: string, nullable: true }
+        searchedAt: { type: string, format: date-time }
+    ProjectLocationsResponse:
+      type: array
+      items:
+        type: object
+        properties:
+          projectSlug: { type: string }
+          title: { type: string }
+          lng: { type: number }
+          lat: { type: number }
+          coordinateKind: { type: string, enum: [EXACT, LGA_CENTROID, STATE_CENTROID] }
+          stateName: { type: string, nullable: true }
+          lgaName: { type: string, nullable: true }
+          href: { type: string }
     AnalyticsCatalogueResponse:
       type: object
       properties:

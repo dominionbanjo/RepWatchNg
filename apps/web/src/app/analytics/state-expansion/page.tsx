@@ -57,6 +57,14 @@ export default async function StateExpansionPage() {
                     ({statePage.state.code}) · {statePage.configured ? "source configured" : "no source configured yet"}
                   </span>
                 </h2>
+                <p className="mt-1 text-sm">
+                  <Link
+                    href={`/explore/states/${statePage.state.slug}`}
+                    className="font-medium text-primary underline underline-offset-4"
+                  >
+                    {statePage.state.name} explorer page
+                  </Link>
+                </p>
                 {!statePage.hasAnyPublishedData ? (
                   <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
                     No published state datasets for {statePage.state.name} are held in RepWatch yet. The gaps below are explicit:

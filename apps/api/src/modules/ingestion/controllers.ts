@@ -5,14 +5,16 @@ import {
   type CreateImportBody,
   type ReviewDecisionBody,
 } from "@repwatch/shared";
+import { budgetCategoryLabel } from "@repwatch/shared";
 import { PrismaService } from "../../infrastructure/prisma.service";
+import { sumDecimalStrings } from "../explorer/explorer-shaping";
 import { CurrentUser, Public, RequirePermissions, ScopedResource } from "../identity/decorators";
 import type { AuthPrincipal, RequestMeta } from "../identity/identity.types";
 import { ZodBodyPipe } from "../identity/zod-body.pipe";
 import { ImportService } from "./import.service";
 import { listConnectors } from "./registry";
 import { ReviewService } from "./review.service";
-import { getBudgetLineStageFigures, getContractStageFigures } from "../finance/money-stages.service";
+import { getBudgetLineStageFigures } from "../finance/money-stages.service";
 
 interface HttpRequestLike {
   ip?: string;
@@ -147,63 +149,52 @@ export class IngestionAdminController {
 }
 
 /**
- * Public reads for records that entered through ingestion. The explorer
- * modules own the full public catalogue in a later stage; these two
- * linkable detail endpoints exist so a published federal contract and a
- * federal budget line are independently viewable with their source
- * document attribution right after review approval.
+ * Public budget line detail for records that entered through ingestion,
+ * kept linkable with source document attribution right after review
+ * approval. The public contracts catalogue moved to the Stage 6
+ * explorer module (GET /contracts and /contracts/:slug, which also
+ * resolves id and OCID), so this controller no longer duplicates it.
  */
 @Controller()
 export class IngestionPublicController {
   constructor(private readonly prisma: PrismaService) {}
 
-  @Get("contracts")
-  @Public()
-  async contracts(@Query("ocid") ocid?: string) {
-    const rows = await this.prisma.contract.findMany({
-      where: ocid ? { ocid } : {},
-      orderBy: { awardDate: "desc" },
-      take: 100,
-      include: {
-        procuringEntity: { select: { id: true, name: true, slug: true } },
-        contractor: { select: { id: true, name: true, slug: true } },
-        primarySourceRecord: {
-          include: { sourceSnapshot: true, dataSource: true },
-        },
-      },
-    });
-    return rows.map((contract) => this.serializeContract(contract));
-  }
-
-  @Get("contracts/:id")
-  @Public()
-  async contractById(@Param("id") id: string) {
-    const contract = await this.prisma.contract.findFirst({
-      where: { OR: [{ id }, { ocid: id }] },
-      include: {
-        procuringEntity: { select: { id: true, name: true, slug: true } },
-        contractor: { select: { id: true, name: true, slug: true } },
-        tender: true,
-        payments: true,
-        primarySourceRecord: {
-          include: { sourceSnapshot: true, dataSource: true },
-        },
-      },
-    });
-    if (!contract) throw new NotFoundException("contract not found");
-    return this.serializeContract(contract);
-  }
-
   @Get("budget-lines/:id")
   @Public()
   async budgetLineById(@Param("id") id: string) {
-    const line = await this.prisma.budgetLine.findUnique({
-      where: { id },
+    const publicStatuses = ["OFFICIALLY_PUBLISHED", "INDEPENDENTLY_VERIFIED"] as const;
+    const line = await this.prisma.budgetLine.findFirst({
+      where: { id, verificationStatus: { in: [...publicStatuses] } },
       include: {
-        institution: { select: { id: true, name: true, slug: true, code: true } },
+        institution: { select: { id: true, name: true, slug: true, code: true, tier: true } },
+        state: { select: { name: true, slug: true, code: true } },
+        lga: { select: { name: true, slug: true, sourceCode: true } },
+        ward: { select: { name: true, slug: true } },
         budget: true,
-        releases: true,
-        expenditures: true,
+        releases: {
+          where: { verificationStatus: { in: [...publicStatuses] } },
+          orderBy: { releaseDate: "asc" },
+        },
+        expenditures: {
+          where: { verificationStatus: { in: [...publicStatuses] } },
+          orderBy: { periodStart: "asc" },
+        },
+        contracts: {
+          where: { verificationStatus: { in: [...publicStatuses] } },
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            awardValue: true,
+            currency: true,
+            awardDate: true,
+          },
+          orderBy: { awardDate: "desc" },
+        },
+        projects: {
+          where: { verificationStatus: { in: [...publicStatuses] } },
+          select: { slug: true, title: true, status: true },
+        },
         primarySourceRecord: {
           include: { sourceSnapshot: true, dataSource: true },
         },
@@ -211,15 +202,86 @@ export class IngestionPublicController {
     });
     if (!line) throw new NotFoundException("budget line not found");
     const snapshot = line.primarySourceRecord?.sourceSnapshot ?? null;
+    const expenditureByKind = (kind: "CAPITAL" | "RECURRENT" | "UNCLASSIFIED") =>
+      sumDecimalStrings(
+        line.expenditures
+          .filter((e) =>
+            kind === "UNCLASSIFIED" ? e.kind === null : e.kind === kind,
+          )
+          .map((e) => e.amount.toString()),
+      );
     return {
       id: line.id,
+      href: `/budgets/${line.id}`,
       budgetCode: line.budgetCode,
       description: line.description,
       category: line.category,
+      categoryLabel: budgetCategoryLabel(line.category),
       economicClassification: line.economicClassification,
+      projectCode: line.projectCode,
+      projectDescription: line.projectDescription,
       fundingSource: line.fundingSource,
       fiscalYear: line.budget.fiscalYear,
+      tier: line.budget.tier,
+      budget: {
+        id: line.budget.id,
+        title: line.budget.title,
+        status: line.budget.status,
+        fiscalYear: line.budget.fiscalYear,
+        tier: line.budget.tier,
+      },
       institution: line.institution,
+      state: line.state,
+      lga: line.lga,
+      ward: line.ward,
+      locationLabel:
+        [line.ward?.name, line.lga?.name, line.state?.name].filter(Boolean).join(", ") || null,
+      proposedAmount: line.proposedAmount?.toString() ?? null,
+      approvedAmount: line.approvedAmount?.toString() ?? null,
+      revisedAmount: line.revisedAmount?.toString() ?? null,
+      releasedAmount: sumDecimalStrings(line.releases.map((r) => r.amount.toString())),
+      expenditureAmount: sumDecimalStrings(line.expenditures.map((e) => e.amount.toString())),
+      expenditureBreakdown: {
+        capitalAmount: expenditureByKind("CAPITAL"),
+        recurrentAmount: expenditureByKind("RECURRENT"),
+        unclassifiedAmount: expenditureByKind("UNCLASSIFIED"),
+        capitalRecordCount: line.expenditures.filter((e) => e.kind === "CAPITAL").length,
+        recurrentRecordCount: line.expenditures.filter((e) => e.kind === "RECURRENT").length,
+        unclassifiedRecordCount: line.expenditures.filter((e) => e.kind === null).length,
+        note: "Expenditure split by the kind recorded in the source. Amounts without a published kind stay unclassified and are never assigned to capital or recurrent.",
+      },
+      releases: line.releases.map((r) => ({
+        amount: r.amount.toString(),
+        currency: r.currency,
+        releaseDate: r.releaseDate?.toISOString() ?? null,
+        periodStart: r.periodStart?.toISOString() ?? null,
+        periodEnd: r.periodEnd?.toISOString() ?? null,
+        verificationStatus: r.verificationStatus,
+      })),
+      expenditures: line.expenditures.map((e) => ({
+        amount: e.amount.toString(),
+        currency: e.currency,
+        kind: e.kind,
+        periodStart: e.periodStart?.toISOString() ?? null,
+        periodEnd: e.periodEnd?.toISOString() ?? null,
+        verificationStatus: e.verificationStatus,
+      })),
+      contracts: line.contracts.map((c) => ({
+        id: c.id,
+        slug: c.slug,
+        title: c.title,
+        awardValue: c.awardValue?.toString() ?? null,
+        currency: c.currency,
+        awardDate: c.awardDate?.toISOString() ?? null,
+        href: `/contracts/${c.slug}`,
+        note: "Contract award value is a separate money stage from this budget line amount.",
+      })),
+      projects: line.projects.map((p) => ({
+        slug: p.slug,
+        title: p.title,
+        status: p.status,
+        href: `/projects/${p.slug}`,
+      })),
       currency: line.currency,
       verificationStatus: line.verificationStatus,
       stages: getBudgetLineStageFigures({
@@ -258,51 +320,6 @@ export class IngestionPublicController {
         ? { name: line.primarySourceRecord.dataSource.name, slug: line.primarySourceRecord.dataSource.slug }
         : null,
       updatedAt: line.updatedAt.toISOString(),
-    };
-  }
-
-  private serializeContract(contract: {
-    id: string;
-    title: string;
-    ocid: string | null;
-    awardValue: { toString(): string } | null;
-    currency: string;
-    awardDate: Date | null;
-    periodStart: Date | null;
-    periodEnd: Date | null;
-    status: string;
-    verificationStatus: string;
-    procuringEntity: { id: string; name: string; slug: string };
-    contractor: { id: string; name: string; slug: string } | null;
-    primarySourceRecord?: { sourceSnapshot: { documentName: string | null; storageKey: string | null; sourceUrl: string | null } | null; dataSource?: { name: string; slug: string } | null } | null;
-    payments?: Array<{ amount: { toString(): string }; paymentDate: Date | null; periodStart: Date | null; periodEnd: Date | null }>;
-  }) {
-    const snapshot = contract.primarySourceRecord?.sourceSnapshot ?? null;
-    return {
-      id: contract.id,
-      title: contract.title,
-      ocid: contract.ocid,
-      status: contract.status,
-      procuringEntity: contract.procuringEntity,
-      contractor: contract.contractor,
-      verificationStatus: contract.verificationStatus,
-      stages: getContractStageFigures({
-        awardValue: contract.awardValue?.toString() ?? null,
-        currency: contract.currency,
-        awardDate: contract.awardDate,
-        periodStart: contract.periodStart,
-        periodEnd: contract.periodEnd,
-        payments: (contract.payments ?? []).map((payment) => ({
-          amount: payment.amount.toString(),
-          date: payment.paymentDate,
-          periodStart: payment.periodStart,
-          periodEnd: payment.periodEnd,
-        })),
-      }),
-      sourceDocument: snapshot
-        ? { name: snapshot.documentName, storageKey: snapshot.storageKey, sourceUrl: snapshot.sourceUrl }
-        : null,
-      source: contract.primarySourceRecord?.dataSource ?? null,
     };
   }
 }

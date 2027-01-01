@@ -2,6 +2,7 @@ import { ANALYTICS_REPORTS } from "@repwatch/shared";
 import type { ReportCoverage } from "@repwatch/shared";
 import Link from "next/link";
 
+import { ReportChart } from "@/components/analytics/report-chart";
 import { Money } from "@/components/shared/money";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,24 +74,47 @@ function moneyCell(value: unknown) {
   return <Money value={typeof value === "string" || typeof value === "number" ? value : null} />;
 }
 
-function ReportData({ reportKey, data }: { reportKey: string; data: unknown }) {
+function numericPoint(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function ReportData({ reportKey, data, coverage }: { reportKey: string; data: unknown; coverage: ReportCoverage }) {
   const d = (data ?? {}) as Row;
+  const chartPeriod =
+    coverage.periodStart && coverage.periodEnd
+      ? `${formatDate(coverage.periodStart)} to ${formatDate(coverage.periodEnd)}`
+      : "Not published on the underlying records";
+  const chartSource = coverage.sources[0]?.name ?? "RepWatch published records";
   switch (reportKey) {
     case "federal-budget-trends": {
       const rows = (Array.isArray(data) ? data : []) as Row[];
       if (!rows.length) return <p className="text-sm text-muted-foreground">No federal budget records are published in RepWatch yet.</p>;
       return (
-        <SimpleTable caption="Federal budget trends by fiscal year" headers={["Fiscal year", "Proposed", "Approved", "Revised", "Lines"]}>
-          {rows.map((r) => (
-            <TableRow key={String(r.fiscalYear)}>
-              <TableCell>{String(r.fiscalYear)}</TableCell>
-              <TableCell>{moneyCell(r.proposedAmount)}</TableCell>
-              <TableCell>{moneyCell(r.approvedAmount)}</TableCell>
-              <TableCell>{moneyCell(r.revisedAmount)}</TableCell>
-              <TableCell>{String(r.lineCount)}</TableCell>
-            </TableRow>
-          ))}
-        </SimpleTable>
+        <div className="space-y-3">
+          <ReportChart
+            title="Approved federal budget by fiscal year"
+            description="Approved amounts only. Proposed and revised amounts stay in the table and are never added to approved."
+            period={chartPeriod}
+            source={chartSource}
+            points={rows.flatMap((r) => {
+              const value = numericPoint(r.approvedAmount);
+              return value === null ? [] : [{ label: String(r.fiscalYear), value }];
+            })}
+          />
+          <SimpleTable caption="Federal budget trends by fiscal year" headers={["Fiscal year", "Proposed", "Approved", "Revised", "Lines"]}>
+            {rows.map((r) => (
+              <TableRow key={String(r.fiscalYear)}>
+                <TableCell>{String(r.fiscalYear)}</TableCell>
+                <TableCell>{moneyCell(r.proposedAmount)}</TableCell>
+                <TableCell>{moneyCell(r.approvedAmount)}</TableCell>
+                <TableCell>{moneyCell(r.revisedAmount)}</TableCell>
+                <TableCell>{String(r.lineCount)}</TableCell>
+              </TableRow>
+            ))}
+          </SimpleTable>
+        </div>
       );
     }
     case "state-budget-trends": {
@@ -116,6 +140,17 @@ function ReportData({ reportKey, data }: { reportKey: string; data: unknown }) {
       return (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">{String(d.label ?? "")}</p>
+          <ReportChart
+            title="Federal tier FAAC by month"
+            description="Federal tier allocations only, so tiers are never added together. FAAC is an intergovernmental transfer, not a project budget."
+            period={chartPeriod}
+            source={chartSource}
+            points={points.flatMap((p) => {
+              if (String(p.tier) !== "FEDERAL") return [];
+              const value = numericPoint(p.amount);
+              return value === null ? [] : [{ label: String(p.month), value }];
+            })}
+          />
           {points.length ? (
             <SimpleTable caption="Monthly FAAC amounts by tier" headers={["Month", "Tier", "Amount", "Records"]}>
               {points.slice(0, 100).map((p, i) => (
@@ -161,16 +196,28 @@ function ReportData({ reportKey, data }: { reportKey: string; data: unknown }) {
       const rows = (Array.isArray(data) ? data : []) as Row[];
       if (!rows.length) return <p className="text-sm text-muted-foreground">No expenditure records are published in RepWatch yet.</p>;
       return (
-        <SimpleTable caption="Expenditure by fiscal year and kind" headers={["Fiscal year", "Capital", "Recurrent", "Kind not published"]}>
-          {rows.map((r) => (
-            <TableRow key={String(r.fiscalYear)}>
-              <TableCell>{String(r.fiscalYear)}</TableCell>
-              <TableCell>{moneyCell(r.capitalAmount)}</TableCell>
-              <TableCell>{moneyCell(r.recurrentAmount)}</TableCell>
-              <TableCell>{moneyCell(r.unknownKindAmount)}</TableCell>
-            </TableRow>
-          ))}
-        </SimpleTable>
+        <div className="space-y-3">
+          <ReportChart
+            title="Capital expenditure by fiscal year"
+            description="Capital kind only. Recurrent and kind-not-published amounts stay separate in the table."
+            period={chartPeriod}
+            source={chartSource}
+            points={rows.flatMap((r) => {
+              const value = numericPoint(r.capitalAmount);
+              return value === null ? [] : [{ label: String(r.fiscalYear), value }];
+            })}
+          />
+          <SimpleTable caption="Expenditure by fiscal year and kind" headers={["Fiscal year", "Capital", "Recurrent", "Kind not published"]}>
+            {rows.map((r) => (
+              <TableRow key={String(r.fiscalYear)}>
+                <TableCell>{String(r.fiscalYear)}</TableCell>
+                <TableCell>{moneyCell(r.capitalAmount)}</TableCell>
+                <TableCell>{moneyCell(r.recurrentAmount)}</TableCell>
+                <TableCell>{moneyCell(r.unknownKindAmount)}</TableCell>
+              </TableRow>
+            ))}
+          </SimpleTable>
+        </div>
       );
     }
     case "contract-award-distributions": {
@@ -182,6 +229,16 @@ function ReportData({ reportKey, data }: { reportKey: string; data: unknown }) {
             {String(totals.awardCount ?? 0)} documented awards · {String(totals.awardsWithValue ?? 0)} with a published value ·{" "}
             {String(totals.awardsWithoutValue ?? 0)} without a published value · total documented award value {moneyCell(totals.totalAwardValue)}
           </p>
+          <ReportChart
+            title="Documented contract award value by year"
+            description="Award values only, for awards that published a value. Awards without a value are counted in the text above."
+            period={chartPeriod}
+            source={chartSource}
+            points={byYear.flatMap((r) => {
+              const value = numericPoint(r.totalAwardValue);
+              return value === null ? [] : [{ label: String(r.key), value }];
+            })}
+          />
           {byYear.length ? (
             <SimpleTable caption="Contract awards by year" headers={["Award year", "Awards", "Total award value"]}>
               {byYear.map((r) => (
@@ -224,6 +281,17 @@ function ReportData({ reportKey, data }: { reportKey: string; data: unknown }) {
       const notes = (d.notes as string[] | undefined) ?? [];
       return (
         <div className="space-y-3">
+          <ReportChart
+            title="Tracked projects by status"
+            description="Count of tracked projects in each published status. Statuses with no projects are not drawn."
+            period={chartPeriod}
+            source={chartSource}
+            format="count"
+            points={byStatus.flatMap((s) => {
+              const value = numericPoint(s.count);
+              return value === null || value === 0 ? [] : [{ label: String(s.status), value }];
+            })}
+          />
           <SimpleTable caption="Tracked projects by status" headers={["Status", "Projects"]}>
             {byStatus.map((s) => (
               <TableRow key={String(s.status)}>
@@ -380,7 +448,7 @@ export default async function AnalyticsPage() {
             <p className="max-w-4xl text-sm text-muted-foreground">
               <span className="font-medium text-foreground">Method:</span> {envelope.method}
             </p>
-            <ReportData reportKey={envelope.reportKey} data={envelope.data} />
+            <ReportData reportKey={envelope.reportKey} data={envelope.data} coverage={envelope.coverage} />
           </section>
         ))
       )}
