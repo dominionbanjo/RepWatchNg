@@ -1,0 +1,175 @@
+# RepWatch NG scaffold stack. One command cold start:
+#   cp .env.example .env && docker compose up --build
+# All images are pinned to exact tags (never latest). See README.md.
+# Note (2026-12): minio/minio was removed from Docker Hub and quay.io/minio
+# stopped serving anonymous pulls, so the local S3 service runs RustFS 1.0.7,
+# an S3-compatible MinIO drop-in. The app contracts (S3 endpoint, buckets,
+# /minio/health/live) are unchanged. Meilisearch moved to getmeili/meilisearch.
+name: repwatch
+
+x-api-env: &api-env
+  DATABASE_URL: postgresql://${POSTGRES_USER:-repwatch}:${POSTGRES_PASSWORD:-repwatch_local_dev}@db:5432/${POSTGRES_DB:-repwatch}?sslmode=disable
+  REDIS_URL: redis://redis:6379
+  MEILISEARCH_URL: http://meilisearch:7700
+  MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-repwatch_local_master_key_change_me}
+  S3_ENDPOINT: http://s3:9000
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-repwatch_admin}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-repwatch_local_dev_minio}
+  S3_SOURCE_DOCUMENTS_BUCKET: ${S3_SOURCE_DOCUMENTS_BUCKET:-repwatch-source-documents}
+  S3_EVIDENCE_BUCKET: ${S3_EVIDENCE_BUCKET:-repwatch-evidence}
+
+x-api-build: &api-build
+  context: .
+  dockerfile: apps/api/Dockerfile
+
+services:
+  db:
+    image: postgis/postgis:16-3.4-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-repwatch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-repwatch_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-repwatch}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-repwatch} -d ${POSTGRES_DB:-repwatch}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.35.1
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-repwatch_local_master_key_change_me}
+      MEILI_ENV: development
+    ports:
+      - "${MEILI_PORT:-7700}:7700"
+    volumes:
+      - meili-data:/meili_data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:7700/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Local S3-compatible storage (RustFS, MinIO drop-in; see header note).
+  s3:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID:-repwatch_admin}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:-repwatch_local_dev_minio}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    ports:
+      - "${S3_PORT:-9000}:9000"
+      - "${S3_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - s3-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  s3-init:
+    build: *api-build
+    depends_on:
+      s3:
+        condition: service_healthy
+    environment: *api-env
+    command: ["node", "apps/api/dist/scripts/init-buckets.js"]
+    restart: "no"
+
+  migrate:
+    build: *api-build
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *api-env
+    command: ["apps/api/node_modules/.bin/prisma", "migrate", "deploy", "--schema", "apps/api/prisma/schema.prisma"]
+    restart: "no"
+
+  api:
+    build: *api-build
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      s3-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      meilisearch:
+        condition: service_healthy
+    environment: *api-env
+    ports:
+      - "${API_PORT:-3001}:3001"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  worker:
+    build: *api-build
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    environment: *api-env
+    command: ["node", "apps/api/dist/worker.js"]
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
+      # Next standalone binds process.env.HOSTNAME; Docker sets it to the
+      # container id, which would bind only the container IP and break the
+      # in-container healthcheck. Pin all interfaces explicitly.
+      HOSTNAME: "0.0.0.0"
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+volumes:
+  db-data:
+  redis-data:
+  meili-data:
+  s3-data:

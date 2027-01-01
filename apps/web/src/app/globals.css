@@ -1,0 +1,117 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Dark mode is deferred (decision D-11 in docs/blueprint/11-decisions-register.md).
+   The custom variant binds dark: utilities to a .dark class that the app
+   never sets, so no dark palette is invented silently. */
+@custom-variant dark (&:is(.dark *));
+
+/* Design tokens from docs/blueprint/03-design-tokens.md (Sections 7.2 to 7.4).
+   Tailwind v4 @theme turns each --color-* token into utilities such as
+   bg-primary. Values are fixed by the blueprint so downstream tasks do
+   not re-decide them. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-surface: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
+  }
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+}
+
+@theme {
+  /* Layout limits (Section 7.4): 1440px content, 256px sidebar, 68 to 76px header. */
+  --width-content: 1440px;
+  --width-sidebar: 256px;
+  --height-header: 72px;
+  /* Hover shade of the primary from the token table. */
+  --color-primary-hover: #103d2e;
+}
+
+:root {
+  --background: #f7f9f7;
+  --foreground: #17231e;
+  --card: #ffffff;
+  --card-foreground: #17231e;
+  --popover: #ffffff;
+  --popover-foreground: #17231e;
+  --primary: #174c3a;
+  --primary-foreground: #ffffff;
+  --secondary: #eef3ef;
+  --secondary-foreground: #174c3a;
+  /* --muted is the tinted background derived in the blueprint mapping;
+     --muted-foreground carries the muted text colour #68776f. */
+  --muted: #eef3ef;
+  --muted-foreground: #68776f;
+  --accent: #ddf2e3;
+  --accent-foreground: #103d2e;
+  --destructive: #c43d3d;
+  --destructive-foreground: #ffffff;
+  --success: #16834a;
+  --success-foreground: #ffffff;
+  --warning: #b7791f;
+  --warning-foreground: #ffffff;
+  --info: #3478b9;
+  --info-foreground: #ffffff;
+  --border: #e4eae5;
+  /* Input borders sit one step darker than the divider token so fields
+     read as fields on white surfaces. Derived by darkening --border. */
+  --input: #cfdcd2;
+  --ring: #174c3a;
+  /* 8px base radius: inputs 8px, cards towards 12px through --radius-xl. */
+  --radius: 0.5rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}
