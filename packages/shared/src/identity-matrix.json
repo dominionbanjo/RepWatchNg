@@ -1,0 +1,131 @@
+{
+  "permissions": [
+    { "key": "public:read", "description": "Read published public records and the public API. No account needed for a public visitor." },
+    { "key": "submissions:create", "description": "Submit a guest report or correction (visitor) or a tracked report (signed-in contributor and staff)." },
+    { "key": "submissions:track", "description": "Track a submission status by reference number, with or without an account." },
+    { "key": "users:manage", "description": "Create and edit all users, including administrators. Super Administrator only." },
+    { "key": "users:manage_moderators", "description": "Create and edit moderators and non-admin staff accounts only." },
+    { "key": "roles:assign", "description": "Assign roles and permissions to users. Super Administrator only." },
+    { "key": "permissions:manage", "description": "Manage the permission catalogue and role permission grants. Super Administrator only." },
+    { "key": "scopes:assign", "description": "Assign geographic scopes. Platform Administrator may scope moderators, never new administrators." },
+    { "key": "settings:manage", "description": "Platform settings and global configuration. Super Administrator only." },
+    { "key": "sources:configure", "description": "Configure integrations and data sources, including connector credentials." },
+    { "key": "sources:view_health", "description": "View data source health and connector status." },
+    { "key": "imports:run", "description": "Run import jobs." },
+    { "key": "imports:manage", "description": "Manage import jobs (pause, cancel, retry, inspect)." },
+    { "key": "data:normalize", "description": "Map and normalise records. Scoped for moderators acting on project evidence in their scope." },
+    { "key": "duplicates:resolve", "description": "Resolve duplicate records. Scoped for moderators acting inside their scope." },
+    { "key": "moderation:review", "description": "Work the moderation queue: review, request information, mark duplicate, escalate." },
+    { "key": "moderation:approve", "description": "Approve or reject queued submissions. No one may approve their own submission." },
+    { "key": "moderation:approve_critical", "description": "Approve critical moderation decisions." },
+    { "key": "moderation:reverse_critical", "description": "Reverse critical moderation decisions." },
+    { "key": "moderation:assign", "description": "Assign queue items to reviewers or queues." },
+    { "key": "verification:publish", "description": "Publish verification status changes." },
+    { "key": "corrections:suggest", "description": "Suggest a correction as a draft request. Approving a correction is a moderation action." },
+    { "key": "records:manage_data", "description": "Admin CRUD for data records: budgets, allocations, contracts, sources." },
+    { "key": "records:manage_platform", "description": "Admin CRUD for content-facing records: geography, institutions, officials, projects. Scoped for regional moderators." },
+    { "key": "content:publish", "description": "Publish articles, FAQs, notices and methodology pages." },
+    { "key": "analytics:view", "description": "View analytics. Scoped to local or verification statistics for moderators." },
+    { "key": "analytics:export", "description": "Export permitted datasets and analytics." },
+    { "key": "audit:view", "description": "View the full append-only audit log." },
+    { "key": "audit:view_own", "description": "View only audit rows where the signed-in user is the actor." },
+    { "key": "security:manage", "description": "Security settings, MFA policy and session management. Super Administrator only." }
+  ],
+  "roles": [
+    {
+      "key": "SUPER_ADMINISTRATOR",
+      "label": "Super Administrator",
+      "description": "Full platform control: all users, roles and permissions, integrations and data sources, platform-wide settings, critical moderation decisions, audit logs and security settings.",
+      "permissions": [
+        "public:read", "submissions:create", "submissions:track", "users:manage",
+        "users:manage_moderators", "roles:assign", "permissions:manage", "scopes:assign",
+        "settings:manage", "sources:configure", "sources:view_health", "imports:run",
+        "imports:manage", "data:normalize", "duplicates:resolve", "moderation:review",
+        "moderation:approve", "moderation:approve_critical", "moderation:reverse_critical",
+        "moderation:assign", "verification:publish", "corrections:suggest",
+        "records:manage_data", "records:manage_platform", "content:publish",
+        "analytics:view", "analytics:export", "audit:view", "security:manage"
+      ],
+      "scopedPermissions": []
+    },
+    {
+      "key": "PLATFORM_ADMINISTRATOR",
+      "label": "Platform Administrator",
+      "description": "Platform operations: users and moderators (non-admin staff only), content and categories, data import jobs, public platform content, platform analytics.",
+      "permissions": [
+        "public:read", "submissions:create", "submissions:track", "users:manage_moderators",
+        "scopes:assign", "sources:view_health", "imports:run", "imports:manage",
+        "moderation:assign", "corrections:suggest", "records:manage_platform",
+        "content:publish", "analytics:view", "analytics:export", "audit:view"
+      ],
+      "scopedPermissions": []
+    },
+    {
+      "key": "DATA_ADMINISTRATOR",
+      "label": "Data Administrator",
+      "description": "Data operations: configure connectors, import datasets, map and normalise records, resolve duplicates, data quality and source health.",
+      "permissions": [
+        "public:read", "submissions:create", "submissions:track", "sources:configure",
+        "sources:view_health", "imports:run", "imports:manage", "data:normalize",
+        "duplicates:resolve", "moderation:assign", "corrections:suggest",
+        "records:manage_data", "analytics:view", "analytics:export"
+      ],
+      "scopedPermissions": []
+    },
+    {
+      "key": "VERIFICATION_MODERATOR",
+      "label": "Verification Moderator",
+      "description": "Review citizen reports, verify projects and contract evidence, approve or reject corrections, request documentation, publish verified status changes. All queues, subject to resource rules such as no self-approval.",
+      "permissions": [
+        "public:read", "submissions:create", "submissions:track", "moderation:review",
+        "moderation:approve", "moderation:assign", "verification:publish",
+        "corrections:suggest", "audit:view_own"
+      ],
+      "scopedPermissions": ["data:normalize", "duplicates:resolve", "analytics:view"]
+    },
+    {
+      "key": "REGIONAL_MODERATOR",
+      "label": "Regional Moderator",
+      "description": "Assigned states or LGAs only: review local submissions, verify local project reports, suggest official and project corrections. Cannot approve federal data, manage other states, create administrators or change global configuration.",
+      "permissions": ["public:read", "submissions:create", "submissions:track", "audit:view_own"],
+      "scopedPermissions": [
+        "data:normalize", "duplicates:resolve", "moderation:review", "moderation:approve",
+        "moderation:assign", "verification:publish", "corrections:suggest",
+        "records:manage_platform", "analytics:view"
+      ]
+    },
+    {
+      "key": "RESEARCH_ANALYST",
+      "label": "Research Analyst",
+      "description": "Analytics access, create reports and comparisons, export permitted datasets, research annotations. Cannot approve own submissions (holds no approval permission).",
+      "permissions": [
+        "public:read", "submissions:create", "submissions:track", "corrections:suggest",
+        "analytics:view", "analytics:export"
+      ],
+      "scopedPermissions": []
+    },
+    {
+      "key": "CONTENT_EDITOR",
+      "label": "Content Editor",
+      "description": "News and explanatory articles, educational content, FAQs and public notices.",
+      "permissions": ["public:read", "submissions:create", "submissions:track", "content:publish"],
+      "scopedPermissions": []
+    },
+    {
+      "key": "PUBLIC_CONTRIBUTOR",
+      "label": "Public Contributor",
+      "description": "Signed-in limited submission: project observations, correction suggestions, supporting documents, track reference numbers.",
+      "permissions": [
+        "public:read", "submissions:create", "submissions:track", "corrections:suggest"
+      ],
+      "scopedPermissions": []
+    },
+    {
+      "key": "PUBLIC_VISITOR",
+      "label": "Public Visitor",
+      "description": "Anonymous: browse and search all published records, download public datasets, submit permitted guest reports and track them by reference. No account row exists for a visitor; the role is the unauthenticated principal.",
+      "permissions": ["public:read", "submissions:create", "submissions:track"],
+      "scopedPermissions": []
+    }
+  ]
+}
